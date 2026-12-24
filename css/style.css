@@ -1,0 +1,84 @@
+/* Voir DESIGN.md pour les choix de couleurs et de typographie. */
+@font-face{font-family:"Lilita One";src:url(../assets/fonts/lilita-one-latin-400-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Figtree;src:url(../assets/fonts/figtree-latin-wght-normal.woff2) format("woff2");font-weight:300 900;font-display:swap}
+:root{color-scheme:light;--table:#5a1230;--table-clair:#721a3f;--encre:#2b0a19;--papier:#fff;--creme:#fbeee6;--rouge:#c71f48;--titre:"Lilita One","Arial Black",sans-serif}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;min-height:100vh;background:var(--table) radial-gradient(circle at 34% 42%,#8a2450 0,var(--table) 62%) no-repeat;color:#fff;font:500 17px/1.45 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,p,ol,ul{margin:0}
+h1,h2{font-family:var(--titre);font-weight:400;line-height:1.08;text-wrap:balance}
+h2{font-size:clamp(26px,3vw,36px);overflow-wrap:anywhere}
+.lecteur{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.dessin{display:contents}svg{display:block}
+
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;max-width:1320px;margin:auto;padding:12px 20px 0}
+h1{font-size:26px}
+body:not(.en-jeu) header{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%)}
+
+main{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;max-width:1320px;margin:auto;padding:16px 16px 40px}
+#table{position:relative;width:min(100%,760px);margin:auto;container-type:inline-size}
+#plateau{width:100%;height:auto;overflow:visible}
+.etoile g{stroke:none;fill:#fff}
+.pion{transition:transform .22s ease-out}
+.actif>circle:nth-child(2){stroke:var(--rouge);stroke-width:11}
+.cible{fill:#fff;fill-opacity:.12;stroke:var(--encre);stroke-width:11;stroke-linejoin:round;cursor:pointer;animation:pulse .9s ease-in-out infinite alternate}
+@keyframes pulse{to{stroke:var(--rouge)}}
+#centre{position:absolute;inset:21%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2cqw;color:var(--encre);text-align:center;font-size:max(14px,2.7cqw)}
+.affiche{font:400 8.4cqw/1 var(--titre);max-width:46cqw;text-wrap:balance}
+#centre .roue{width:25cqw}#centre .tete{width:20cqw}
+.qui{font:400 5cqw/1.05 var(--titre);max-width:50cqw;overflow-wrap:anywhere}
+#de{width:21cqw;min-height:0;padding:0;background:none;border-radius:22%}
+#de:disabled{opacity:1}
+#de:not(:disabled):hover{transform:rotate(-7deg)}
+.roule{animation:roule .68s ease-out}
+@keyframes roule{from{transform:rotate(-400deg) scale(.7)}}
+
+button{display:flex;align-items:center;justify-content:center;gap:10px;min-height:48px;padding:10px 20px;border:0;border-radius:14px;background:none;color:inherit;font:700 17px/1.2 Figtree,system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
+button:disabled{cursor:default;opacity:.45}
+:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#centre :focus-visible,dialog :focus-visible{outline-color:var(--encre)}
+.principal{background:#fff;color:var(--encre);box-shadow:0 5px 0 var(--encre);font-size:19px;min-height:56px}
+.principal:not(:disabled):active{transform:translateY(4px);box-shadow:0 1px 0 var(--encre)}
+.discret{border:2px solid #d9a5b8}
+.discret:hover{background:var(--table-clair)}
+.tuile{justify-content:flex-start;text-align:left;background:var(--c);color:var(--encre);min-height:76px;padding:12px 16px}
+.tuile small{display:block;font-size:14px;font-weight:600}.tuile b{font-size:18px}
+.symbole{width:34px;flex:none}
+.choix{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+
+#cote{display:grid;gap:24px;align-content:center}
+#action,#equipes{display:grid;gap:14px}
+.ligne{display:grid;grid-template-columns:56px minmax(0,1fr) 48px;gap:10px;align-items:center}
+.embleme{width:56px;height:56px;padding:9px;border-radius:50%;background:#fff}
+.embleme:disabled{opacity:1}.embleme svg{width:100%}
+.retirer{padding:0;font-size:28px}
+input{width:100%;min-height:52px;padding:8px 16px;border:0;border-radius:14px;background:#fff;color:var(--encre);font:600 18px Figtree,system-ui,sans-serif}
+input::placeholder{color:#76505f;opacity:1}
+ol{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px}
+ol li{display:grid;grid-template-columns:76px minmax(0,1fr) 34px;gap:12px;align-items:center;padding:10px 14px 10px 10px;border-radius:18px;background:var(--table-clair)}
+ol li[aria-current]{background:#fff;color:var(--encre)}
+li b{display:block;overflow-wrap:anywhere;line-height:1.2}
+li .tete{background:#fff;border-radius:50%;padding:4px;width:38px}
+summary{cursor:pointer;font-weight:700;min-height:44px;align-content:center}
+ul{padding-left:20px;display:grid;gap:8px;max-width:62ch}
+
+dialog{width:min(680px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:0 clamp(18px,4vw,36px) clamp(20px,4vw,36px);border:0;border-radius:26px;background:#fff;color:var(--encre);box-shadow:0 10px 0 var(--encre)}
+dialog[open]{display:grid;gap:20px;animation:arrive .25s ease-out}
+dialog::backdrop{background:#2b0a19c9}
+@keyframes arrive{from{transform:translateY(30px) rotate(-1.5deg)}}
+dialog>h2:first-child{margin-top:32px}
+dialog h2{font-size:clamp(26px,5vw,40px);overflow-wrap:break-word}
+.bandeau{display:flex;align-items:center;gap:12px;margin-inline:calc(-1*clamp(18px,4vw,36px));padding:16px clamp(18px,4vw,36px);background:var(--c);font-size:19px}
+.bandeau span:last-child{margin-left:auto;text-align:right;overflow-wrap:anywhere}
+.reponse{padding:16px 20px;border-radius:16px;background:var(--creme);font-size:clamp(20px,3.6vw,28px);font-weight:800;line-height:1.25}
+dialog .principal{background:var(--encre);color:#fff;box-shadow:none}
+.second{border:3px solid var(--encre);min-height:56px}
+
+@media(min-width:900px){
+  main{grid-template-columns:minmax(0,1.45fr) minmax(330px,1fr);gap:44px;padding:20px;align-items:center}
+  body:not(.en-jeu) main{min-height:100vh}
+  #table{width:min(100%,calc(100vh - 100px),800px)}
+  #cote ol{grid-template-columns:1fr}
+}
+@media(max-width:420px){button{padding-inline:12px}.tuile{gap:8px}.symbole{width:28px}.tuile b{font-size:16px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
