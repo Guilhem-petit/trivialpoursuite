@@ -13,24 +13,34 @@
   var occupe = false; // vrai pendant une animation : les clics sont ignorés
   var confirmation = false;
 
+  var PHASES = ['de', 'choix', 'joker', 'question', 'fin'];
+  // Écarte une sauvegarde abîmée ou venant d'une autre version
+  function listeValide(l) {
+    return Array.isArray(l) && l.length >= Regles.MIN_EQUIPES && l.length <= Regles.MAX_EQUIPES && l.every(function (e) {
+      return e && typeof e.nom === 'string' && !!Dessins.EMBLEMES[e.embleme];
+    });
+  }
   function charger() {
     try {
       var s = JSON.parse(localStorage.getItem(CLE));
       if (!s) return;
-      if (Array.isArray(s.equipes) && s.equipes.length >= Regles.MIN_EQUIPES) equipes = s.equipes;
-      vues = s.vues || [];
-      etat = s.etat || null;
+      if (listeValide(s.equipes)) equipes = s.equipes;
+      if (Array.isArray(s.vues)) vues = s.vues;
+      if (s.etat && listeValide(s.etat.equipes) && PHASES.indexOf(s.etat.phase) >= 0) etat = s.etat;
     } catch (err) { /* stockage indisponible : la partie ne sera simplement pas reprise */ }
   }
   function sauver() {
     try { localStorage.setItem(CLE, JSON.stringify({ equipes: equipes, vues: vues, etat: etat })); } catch (err) { /* idem */ }
   }
 
+  // Espaces insécables autour des guillemets et avant la ponctuation double
+  function insecables(t) { return t.replace(/« /g, '«\u00a0').replace(/ ([»?!:;])/g, '\u00a0$1'); }
+
   // Crée un élément. Le texte passe par textContent : les noms d'équipe ne sont jamais lus comme du HTML.
   function el(balise, props, enfants) {
     var n = document.createElement(balise);
     Object.keys(props || {}).forEach(function (k) {
-      if (k === 'texte') n.textContent = props[k];
+      if (k === 'texte') n.textContent = insecables(props[k]);
       else if (k === 'clic') n.addEventListener('click', props[k]);
       else if (k === 'dessin') n.innerHTML = props[k]; // réservé aux SVG de dessins.js
       else n.setAttribute(k, props[k]);
@@ -172,7 +182,7 @@
       champ.addEventListener('input', function () { e.nom = champ.value; sauver(); });
       var tete = el('button', { type: 'button', class: 'embleme', 'aria-label': 'Changer l’animal de l’équipe ' + (i + 1), dessin: Dessins.tete(e.embleme), clic: function () { changerEmbleme(i); } });
       tete.disabled = equipes.length === Regles.MAX_EQUIPES; // les six animaux sont pris
-      var retirer = el('button', { type: 'button', class: 'retirer', 'aria-label': 'Retirer l’équipe ' + (i + 1), texte: '×', clic: function () { equipes.splice(i, 1); sauver(); rendre(); } });
+      var retirer = el('button', { type: 'button', class: 'retirer', 'aria-label': 'Retirer l’équipe ' + (i + 1), texte: '×', clic: function () { equipes.splice(i, 1); sauver(); rendre(); $('equipe-' + Math.min(i, equipes.length - 1)).focus(); } });
       retirer.disabled = equipes.length <= Regles.MIN_EQUIPES;
       f.append(el('div', { class: 'ligne' }, [tete, champ, retirer]));
     });
@@ -238,7 +248,7 @@
         el('h2', { id: 'carte-titre', texte: q.q })
       ];
       if (q.revelee) {
-        contenu.push(el('p', { class: 'reponse', texte: q.r }), el('p', { texte: 'L’équipe a-t-elle bien répondu ?' }), el('div', { class: 'choix' }, [
+        contenu.push(el('p', { class: 'reponse', tabindex: '-1', texte: q.r }), el('p', { texte: 'L’équipe a-t-elle bien répondu ?' }), el('div', { class: 'choix' }, [
           bouton('Bonne réponse', function () { verdict(true); }, 'principal'),
           bouton('Mauvaise réponse', function () { verdict(false); }, 'second')
         ]));
@@ -248,12 +258,14 @@
     d.style.setProperty('--c', info.couleur);
     d.replaceChildren.apply(d, contenu);
     if (!d.open) d.showModal();
-    var premier = d.querySelector('button');
+    // Le focus ne va pas sur « Bonne réponse » : un appui de trop sur Entrée donnerait la couleur
+    var premier = d.querySelector('.reponse') || d.querySelector('button');
     if (premier) premier.focus();
   }
 
   function rendre() {
     document.body.classList.toggle('en-jeu', !!etat);
+    $('nouvelle').disabled = occupe;
     $('nouvelle').hidden = !etat || etat.phase === 'fin';
     placerPions();
     dessinerCibles();
@@ -261,6 +273,13 @@
     rendreAction();
     rendreScores();
     rendreCarte();
+  }
+
+  // Désactive les boutons pendant une animation ; rendre() les rétablit
+  function bloquer() {
+    occupe = true;
+    $('nouvelle').disabled = true;
+    $('action').querySelectorAll('button').forEach(function (b) { b.disabled = true; });
   }
 
   // ---------- Actions ----------
@@ -281,11 +300,11 @@
     }), vues));
     window.scrollTo(0, 0);
   }
-  function preparer() { confirmation = false; agir(null); }
+  function preparer() { confirmation = false; agir(null); $('equipe-0').focus({ preventScroll: true }); }
 
   async function lancer() {
     if (occupe || !etat || etat.phase !== 'de') return;
-    occupe = true;
+    bloquer();
     var valeur = 1 + Math.floor(Math.random() * 6);
     var suivant = Regles.lancer(etat, valeur);
     if (!calme.matches) {
@@ -300,7 +319,7 @@
 
   async function bouger(sens) {
     if (occupe || !etat || etat.phase !== 'choix') return;
-    occupe = true;
+    bloquer();
     var depart = equipeActive().position;
     var pas = etat.de;
     var suivant = Regles.deplacer(etat, sens, CATEGORIES, QUESTIONS);
@@ -309,7 +328,6 @@
     vues = etat.vues;
     sauver();
     dessinerCibles();
-    $('action').querySelectorAll('button').forEach(function (b) { b.disabled = true; });
     if (!calme.matches) {
       var fin = equipeActive().position;
       for (var i = 1; i <= pas; i++) {
@@ -334,6 +352,10 @@
       (etat.phase === 'fin' ? 'Victoire !' : 'Au tour de ' + equipeActive().nom + '.'));
   }
 
+  // Une touche maintenue ne déclenche qu'une seule action
+  document.addEventListener('keydown', function (ev) {
+    if (ev.repeat && ev.key === 'Enter' && ev.target.closest && ev.target.closest('button, dialog')) ev.preventDefault();
+  }, true);
   $('nouvelle').addEventListener('click', function () { if (!occupe) { confirmation = true; rendre(); } });
   // Échap ferme la confirmation, mais jamais une question en cours
   $('carte').addEventListener('cancel', function (ev) {
