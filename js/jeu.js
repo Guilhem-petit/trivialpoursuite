@@ -3,8 +3,7 @@
   var CLE = 'toutes-les-couleurs';
   var $ = function (id) { return document.getElementById(id); };
   var calme = window.matchMedia('(prefers-reduced-motion: reduce)');
-  var N = Regles.CASES.length;
-  var PAS = 360 / N;
+  var PAS = 360 / Regles.ANNEAU;
 
   // etat vaut null pendant la préparation des équipes
   var etat = null;
@@ -17,7 +16,7 @@
   // Écarte une sauvegarde abîmée ou venant d'une autre version
   function listeValide(l) {
     return Array.isArray(l) && l.length >= Regles.MIN_EQUIPES && l.length <= Regles.MAX_EQUIPES && l.every(function (e) {
-      return e && typeof e.nom === 'string' && !!Dessins.EMBLEMES[e.embleme];
+      return e && typeof e.nom === 'string' && !!Dessins.EMBLEMES[e.embleme] && (e.position === undefined || !!Regles.VOISINS[e.position]);
     });
   }
   function charger() {
@@ -64,31 +63,57 @@
   function equipeActive() { return etat.equipes[etat.tour]; }
 
   // ---------- Plateau ----------
-  function dessinerPlateau() {
-    var s = '<circle cx="500" cy="512" r="488" fill="#2f0618"/><circle cx="500" cy="500" r="488" fill="#fff"/>';
-    for (var i = 0; i < N; i++) {
-      var c = caseInfo(i);
-      var a = i * PAS;
-      var p = Dessins.polaire(412, a);
-      s += '<g class="case" data-case="' + i + '"><path transform="translate(500 500)" d="' + Dessins.secteur(348, 476, a - PAS / 2 + 0.55, a + PAS / 2 - 0.55) +
-        '" fill="' + (c.id === 'joker' ? Dessins.ENCRE : c.couleur) + '"/><g transform="translate(' + (500 + p[0] - 30) + ' ' + (500 + p[1] - 30) + ') scale(2.5)">' +
-        (c.id === 'joker' ? '<g fill="#fff" class="etoile">' + Dessins.traits('joker') + '</g>' : Dessins.traits(c.id)) + '</g></g>';
-    }
-    s += '<circle cx="500" cy="500" r="336" fill="#fbeee6"/><g id="cibles"></g><g id="pions"></g>';
-    $('plateau').innerHTML = s;
+  // Centre d'une case : rayon et angle depuis le milieu du plateau
+  function lieu(i) {
+    if (i === Regles.CENTRE) return { r: 0, a: 0 };
+    if (i < Regles.ANNEAU) return { r: 425, a: i * PAS };
+    var n = i - Regles.ANNEAU;
+    return { r: 323 - (n % Regles.BRANCHE) * 86, a: Math.floor(n / Regles.BRANCHE) * 60 };
+  }
+  function forme(i) {
+    var l = lieu(i);
+    if (i === Regles.CENTRE) return '<circle r="102"/>';
+    if (i < Regles.ANNEAU) return '<path d="' + Dessins.secteur(373, 477, l.a - PAS / 2 + 0.5, l.a + PAS / 2 - 0.5) + '"/>';
+    return '<rect x="-46" y="' + (-l.r - 39) + '" width="92" height="78" transform="rotate(' + l.a + ')"/>';
   }
 
-  // Écarts (rayon, angle) et taille des pions selon leur nombre sur une même case
-  function places(n) {
-    if (n === 1) return { t: 74, p: [[0, 0]] };
-    if (n === 2) return { t: 58, p: [[31, 0], [-31, 0]] };
-    var p = [];
-    for (var i = 0; i < n; i++) p.push([40 - Math.floor(i / 2) * 40, i % 2 ? 2.9 : -2.9]);
-    return { t: 40, p: p };
+  function dessinerPlateau() {
+    var s = '<circle cy="14" r="488" fill="#2f0618"/><circle r="488" fill="#fff"/>';
+    for (var k = 0; k < 6; k++) s += '<path d="' + Dessins.secteur(114, 363, k * 60, k * 60 + 60) + '" fill="#721a3f"/>';
+    for (k = 0; k < 3; k++) s += '<rect x="-54" y="-368" width="108" height="736" fill="#fff" transform="rotate(' + k * 60 + ')"/>';
+    s += '<circle r="114" fill="#fff"/><g id="cases">';
+    Regles.CASES.forEach(function (_, i) {
+      var c = caseInfo(i);
+      var l = lieu(i);
+      var p = Dessins.polaire(l.r, l.a);
+      var t = i === Regles.CENTRE ? 5.4 : 2.3;
+      s += '<g class="case" data-case="' + i + '" fill="' + (c.id === 'joker' ? Dessins.ENCRE : c.couleur) + '">' + forme(i) +
+        '<g transform="translate(' + (p[0] - 12 * t) + ' ' + (p[1] - 12 * t) + ') scale(' + t + ')">' +
+        (c.id === 'joker' ? '<g class="etoile">' + Dessins.traits('joker') + '</g>' : Dessins.traits(c.id)) + '</g></g>';
+    });
+    $('plateau').innerHTML = s + '</g><g id="pions"></g>';
+    $('cases').addEventListener('click', function (ev) {
+      var c = ev.target.closest('.cible');
+      if (c) bouger(+c.dataset.case);
+    });
+  }
+
+  // Taille des pions et décalages (vers l'extérieur, sur le côté) selon leur nombre sur une même case
+  function places(n, centre) {
+    var p = [], i;
+    if (n === 1) return { t: 72, p: [[0, 0]] };
+    if (centre) {
+      for (i = 0; i < n; i++) p.push(Dessins.polaire(60, i * 360 / n));
+      return { t: 58, p: p };
+    }
+    if (n === 2) return { t: 46, p: [[0, -22], [0, 22]] };
+    var pas = n > 4 ? 27 : 40;
+    for (i = 0; i < n; i++) p.push([(Math.ceil(n / 2) - 1) * pas / 2 - Math.floor(i / 2) * pas, i % 2 ? 21 : -21]);
+    return { t: n > 4 ? 36 : 40, p: p };
   }
 
   function placerPions() {
-    var liste = etat ? etat.equipes : equipes.map(function (e) { return { embleme: e.embleme, position: 0 }; });
+    var liste = etat ? etat.equipes : equipes.map(function (e) { return { embleme: e.embleme, position: Regles.CENTRE }; });
     var g = $('pions');
     var signature = liste.map(function (e) { return e.embleme; }).join();
     if (g.dataset.signature !== signature) {
@@ -101,48 +126,24 @@
     var groupes = {};
     liste.forEach(function (e, i) { (groupes[e.position] = groupes[e.position] || []).push(i); });
     Object.keys(groupes).forEach(function (pos) {
-      var l = places(groupes[pos].length);
+      var l = places(groupes[pos].length, +pos === Regles.CENTRE);
+      var ou = lieu(+pos);
       groupes[pos].forEach(function (i, rang) {
-        var xy = Dessins.polaire(412 + l.p[rang][0], pos * PAS + l.p[rang][1]);
+        var xy = Dessins.polaire(ou.r + l.p[rang][0], ou.a);
+        var cote = Dessins.polaire(l.p[rang][1], ou.a + 90);
         var pion = g.children[i];
-        pion.style.transform = 'translate(' + (500 + xy[0]).toFixed(1) + 'px,' + (500 + xy[1]).toFixed(1) + 'px) scale(' + l.t / 100 + ')';
+        pion.style.transform = 'translate(' + (xy[0] + cote[0]).toFixed(1) + 'px,' + (xy[1] + cote[1]).toFixed(1) + 'px) scale(' + l.t / 100 + ')';
         pion.classList.toggle('actif', !!etat && i === etat.tour && etat.phase !== 'fin');
       });
     });
   }
 
-  // Entoure les deux cases possibles ; elles sont aussi cliquables à la souris
+  // Met en avant les cases accessibles, cliquables sur le plateau, et estompe les autres
   function dessinerCibles() {
-    var g = $('cibles');
-    g.innerHTML = '';
-    if (!etat || etat.phase !== 'choix' || occupe) return;
-    [-1, 1].forEach(function (sens) {
-      var a = Regles.arrivee(etat, sens) * PAS;
-      var p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      p.setAttribute('d', Dessins.secteur(340, 484, a - PAS / 2, a + PAS / 2));
-      p.setAttribute('transform', 'translate(500 500)');
-      p.setAttribute('class', 'cible');
-      p.addEventListener('click', function () { bouger(sens); });
-      g.append(p);
-    });
-  }
-
-  // ---------- Centre du plateau ----------
-  function rendreCentre() {
-    var c = $('centre');
-    if (!etat) {
-      c.replaceChildren(el('p', { class: 'affiche', 'aria-hidden': 'true', texte: 'De toutes les couleurs' }),
-        dessin(Dessins.roue(CATEGORIES.map(function (x) { return x.id; }))));
-      return;
-    }
-    var e = equipeActive();
-    if (etat.phase === 'fin') {
-      c.replaceChildren(dessin(Dessins.tete(e.embleme)), el('p', { class: 'qui', texte: e.nom }), el('p', { texte: 'Six couleurs, victoire !' }));
-      return;
-    }
-    var de = el('button', { type: 'button', id: 'de', 'aria-label': etat.de ? 'Dé : ' + etat.de : 'Lancer le dé', dessin: Dessins.de(etat.de || 6), clic: lancer });
-    de.disabled = etat.phase !== 'de';
-    c.replaceChildren(el('p', { class: 'qui', texte: e.nom }), de, el('p', { texte: etat.de ? 'Vous avez fait ' + etat.de : 'À vous de lancer' }));
+    var choix = etat && etat.phase === 'choix' && !occupe;
+    var arrivees = choix ? Regles.chemins(etat).map(function (c) { return c[c.length - 1]; }) : [];
+    $('cases').classList.toggle('choisir', !!choix);
+    document.querySelectorAll('.case').forEach(function (c, i) { c.classList.toggle('cible', arrivees.indexOf(i) >= 0); });
   }
 
   // ---------- Panneau ----------
@@ -152,22 +153,34 @@
     var e = equipeActive();
     var contenu = [];
     if (etat.phase === 'fin') {
-      contenu = [el('h2', { texte: e.nom + ' : victoire !' }), bouton('Rejouer avec les mêmes équipes', demarrer, 'principal'), bouton('Changer les équipes', preparer, 'discret')];
-    } else if (etat.phase === 'choix') {
-      contenu = [el('h2', { texte: 'De quel côté partez-vous ?' }), el('div', { class: 'choix' }, [-1, 1].map(function (sens) {
-        var info = caseInfo(Regles.arrivee(etat, sens));
-        var b = el('button', { type: 'button', class: 'tuile', clic: function () { bouger(sens); } }, [
-          dessin(Dessins.symbole(info.id)),
-          el('span', {}, [el('small', { texte: (sens > 0 ? 'Avancer de ' : 'Reculer de ') + etat.de }), el('b', { texte: info.nom })])
-        ]);
-        b.style.setProperty('--c', info.couleur);
-        if (e.couleurs.indexOf(info.id) >= 0) b.lastChild.append(el('small', { texte: 'Déjà gagnée' }));
-        return b;
-      }))];
+      contenu = [el('div', { class: 'tour' }, [dessin(Dessins.tete(e.embleme)), el('div', {}, [el('h2', { texte: e.nom }), el('p', { texte: 'Six couleurs, victoire !' })])]),
+        bouton('Rejouer avec les mêmes équipes', demarrer, 'principal'), bouton('Changer les équipes', preparer, 'discret')];
     } else {
-      var b = bouton('Lancer le dé', lancer, 'principal');
-      b.disabled = etat.phase !== 'de';
-      contenu = [el('h2', { texte: 'Au tour de : ' + e.nom }), b];
+      var de = el('button', { type: 'button', id: 'de', 'aria-label': etat.de ? 'Dé : ' + etat.de : 'Lancer le dé', dessin: Dessins.de(etat.de || 6), clic: lancer });
+      de.disabled = etat.phase !== 'de';
+      contenu = [el('div', { class: 'tour' }, [de, el('div', {}, [el('h2', { texte: e.nom }),
+        el('p', { texte: etat.phase === 'choix' ? 'Vous avez fait ' + etat.de + '. Où allez-vous ? Touchez une case ou une couleur.' : 'À vous de lancer le dé.' })])])];
+      if (etat.phase === 'choix') {
+        // Un bouton par catégorie accessible, les couleurs qui manquent d'abord
+        var vus = {};
+        var options = Regles.chemins(etat).map(function (c) { return c[c.length - 1]; }).filter(function (i) {
+          var id = caseInfo(i).id;
+          return vus[id] ? false : (vus[id] = true);
+        });
+        var gagnee = function (i) { return e.couleurs.indexOf(caseInfo(i).id) >= 0 ? 1 : 0; };
+        options.sort(function (a, b) { return gagnee(a) - gagnee(b); });
+        contenu.push(el('div', { class: 'choix' }, options.map(function (i) {
+          var info = caseInfo(i);
+          var b = bouton(info.nom, function () { bouger(i); }, 'tuile', Dessins.symbole(info.id));
+          b.style.setProperty('--c', info.couleur);
+          if (gagnee(i)) b.lastChild.append(el('small', { texte: 'Déjà gagnée' }));
+          return b;
+        })));
+      } else {
+        var b = bouton('Lancer le dé', lancer, 'principal');
+        b.disabled = etat.phase !== 'de';
+        contenu.push(b);
+      }
     }
     if (etat.avantVerdict) contenu.push(bouton('Corriger la dernière réponse', function () { agir(Regles.corriger(etat)); }, 'discret'));
     a.replaceChildren.apply(a, contenu);
@@ -247,20 +260,43 @@
         el('p', { class: 'bandeau' }, [dessin(Dessins.symbole(info.id)), el('b', { texte: info.nom }), el('span', { texte: equipeActive().nom })]),
         el('h2', { id: 'carte-titre', texte: q.q })
       ];
-      if (q.revelee) {
+      if (q.aide) contenu.push(propositions(q));
+      if (q.revelee && q.choix !== null && q.choix !== undefined) {
+        var juste = q.propositions[q.choix].juste;
+        contenu.push(el('p', { class: 'reponse', tabindex: '-1', texte: (juste ? 'Bonne réponse : ' : 'Raté, c’était : ') + q.r }),
+          bouton('Continuer', function () { verdict(juste); }, 'principal'));
+      } else if (q.revelee) {
         contenu.push(el('p', { class: 'reponse', tabindex: '-1', texte: q.r }), el('p', { texte: 'L’équipe a-t-elle bien répondu ?' }), el('div', { class: 'choix' }, [
           bouton('Bonne réponse', function () { verdict(true); }, 'principal'),
           bouton('Mauvaise réponse', function () { verdict(false); }, 'second')
         ]));
-      } else contenu.push(bouton('Voir la réponse', function () { agir(Regles.reveler(etat)); }, 'principal'));
+      } else {
+        contenu.push(el('div', { class: q.propositions && !q.aide ? 'choix' : 'seul' }, [
+          q.propositions && !q.aide && bouton('Voir 4 propositions', function () { agir(Regles.proposer(etat)); }, 'second'),
+          bouton('Voir la réponse', function () { agir(Regles.reveler(etat)); }, q.aide ? 'second' : 'principal')
+        ]));
+      }
     }
     if (!contenu) { if (d.open) d.close(); return; }
     d.style.setProperty('--c', info.couleur);
     d.replaceChildren.apply(d, contenu);
     if (!d.open) d.showModal();
     // Le focus ne va pas sur « Bonne réponse » : un appui de trop sur Entrée donnerait la couleur
-    var premier = d.querySelector('.reponse') || d.querySelector('button');
+    var premier = d.querySelector('.reponse') || d.querySelector('.propositions') || d.querySelector('button');
     if (premier) premier.focus();
+  }
+
+  function propositions(q) {
+    return el('div', { class: 'propositions', role: 'group', tabindex: '-1', 'aria-label': 'Propositions' }, q.propositions.map(function (p, i) {
+      var b = el('button', { type: 'button', clic: function () { agir(Regles.choisirProposition(etat, i)); } },
+        [el('b', { 'aria-hidden': 'true', texte: 'ABCD'[i] }), el('span', { texte: p.texte })]);
+      if (q.revelee) {
+        b.disabled = true;
+        if (p.juste) b.className = 'juste';
+        else if (i === q.choix) { b.className = 'faux'; b.lastChild.append(el('small', { texte: 'Votre choix' })); }
+      }
+      return b;
+    }));
   }
 
   function rendre() {
@@ -269,7 +305,6 @@
     $('nouvelle').hidden = !etat || etat.phase === 'fin';
     placerPions();
     dessinerCibles();
-    rendreCentre();
     rendreAction();
     rendreScores();
     rendreCarte();
@@ -289,7 +324,7 @@
     sauver();
     rendre();
     if (etat && !$('carte').open) {
-      var b = $('action').querySelector('button');
+      var b = $('action').querySelector('button:not(:disabled)');
       if (b) b.focus({ preventScroll: true });
     }
   }
@@ -317,25 +352,22 @@
     annoncer('Le dé donne ' + valeur + '.');
   }
 
-  async function bouger(sens) {
+  async function bouger(arrivee) {
     if (occupe || !etat || etat.phase !== 'choix') return;
     bloquer();
-    var depart = equipeActive().position;
-    var pas = etat.de;
-    var suivant = Regles.deplacer(etat, sens, CATEGORIES, QUESTIONS);
+    var chemin = Regles.chemins(etat).find(function (c) { return c[c.length - 1] === arrivee; });
+    var suivant = Regles.deplacer(etat, arrivee, CATEGORIES, QUESTIONS);
     // La partie est enregistrée tout de suite : recharger pendant l'animation ne permet pas de rejouer le coup
     etat = suivant;
     vues = etat.vues;
     sauver();
     dessinerCibles();
     if (!calme.matches) {
-      var fin = equipeActive().position;
-      for (var i = 1; i <= pas; i++) {
-        equipeActive().position = (depart + sens * i + N) % N;
+      for (var i = 0; i < chemin.length; i++) {
+        equipeActive().position = chemin[i];
         placerPions();
         await attendre(230);
       }
-      equipeActive().position = fin;
       await attendre(200);
     }
     occupe = false;

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>De toutes les couleurs</title>
-<meta name="claude:search" content="Jeu de plateau et quiz de culture générale en français pour 2 à 6 équipes autour d'un même écran. On nomme les équipes, on lance le dé, on répond à une question de sport, musique, cinéma, géographie, histoire ou sciences, et on gagne sa couleur. La première équipe aux six couleurs l'emporte. Plateau rond coloré, pions animaux, fond bordeaux. Trivia, jeu de société, soirée quiz.">
+<meta name="claude:search" content="Jeu de plateau et quiz de culture générale en français pour 2 à 6 équipes autour d'un même écran. On nomme les équipes, on lance le dé, on répond à une question de sport, musique, cinéma, géographie, histoire ou sciences, et on gagne sa couleur. La première équipe aux six couleurs l'emporte. Plateau rond coloré, avec trois lignes qui se croisent au centre, pions animaux, fond bordeaux. Trivia, jeu de société, soirée quiz.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Un quiz de plateau à jouer en équipes : lancez le dé, répondez, et réunissez les six couleurs avant les autres.">
 <meta property="og:title" content="De toutes les couleurs">
@@ -20,8 +20,7 @@
 </header>
 <main>
   <section id="table" aria-label="Plateau">
-    <svg id="plateau" viewBox="0 0 1000 1000" role="group" aria-label="Plateau de 28 cases"></svg>
-    <div id="centre"></div>
+    <svg id="plateau" viewBox="-500 -500 1000 1000" role="img" aria-label="Plateau : un anneau de cases et trois lignes qui se croisent au centre"></svg>
   </section>
   <section id="cote" aria-label="Partie">
     <div id="action"></div>
@@ -29,10 +28,11 @@
     <details>
       <summary>Règles du jeu</summary>
       <ul>
-        <li>À votre tour, lancez le dé, puis avancez ou reculez du nombre de cases indiqué.</li>
+        <li>À votre tour, lancez le dé, puis avancez du nombre de cases indiqué, dans la direction de votre choix, sans demi-tour. Aux croisements, prenez l'anneau ou une ligne vers le centre.</li>
         <li>La couleur de la case donne la catégorie. Lisez la question à voix haute et répondez avant d'afficher la réponse.</li>
+        <li>Vous hésitez ? Affichez 4 propositions et cliquez sur votre choix. C'est à décider à chaque question.</li>
         <li>Bonne réponse : l'équipe gagne la couleur. Mauvaise réponse : elle ne gagne rien. Dans les deux cas, c'est à l'équipe suivante.</li>
-        <li>Sur une case Joker, l'équipe choisit sa catégorie.</li>
+        <li>Au centre, sur la case Joker, l'équipe choisit sa catégorie.</li>
         <li>La première équipe qui réunit les six couleurs gagne.</li>
       </ul>
     </details>

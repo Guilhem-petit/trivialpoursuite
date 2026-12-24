@@ -1,10 +1,31 @@
 // Règles du jeu, sans affichage : chaque fonction reçoit un état et en renvoie un nouveau.
 // Phases d'un tour : de → choix → (joker) → question → tour suivant, ou fin.
 var Regles = (function () {
-  // Suite des cases du plateau. Les chiffres sont des rangs dans CATEGORIES, 6 est une case Joker.
-  // L'ordre est choisi pour qu'avancer et reculer mènent à deux catégories différentes.
-  var CASES = [6, 0, 3, 1, 4, 5, 2, 6, 4, 2, 1, 5, 0, 3, 6, 0, 3, 1, 5, 4, 2, 6, 5, 2, 1, 4, 0, 3];
+  // Plateau : un anneau de 30 cases (0 à 29) et trois lignes qui se croisent au centre,
+  // soit six branches de 3 cases (30 à 47, de l'anneau vers le centre). Le centre (48) est la case Joker et le départ.
+  // CASES donne la catégorie de chaque case (rang dans CATEGORIES, 6 pour le Joker), VOISINS les cases reliées.
   var JOKER = 6;
+  var ANNEAU = 30;
+  var BRANCHE = 3;
+  var CENTRE = 48;
+  var CASES = [];
+  var VOISINS = [];
+  (function () {
+    var k, i;
+    for (i = 0; i <= CENTRE; i++) VOISINS.push([]);
+    function relier(a, b) { VOISINS[a].push(b); VOISINS[b].push(a); }
+    // Le même motif tourne d'une catégorie à chaque branche : les couleurs sont réparties à égalité
+    for (k = 0; k < 6; k++) [0, 3, 5, 2, 4].forEach(function (x) { CASES.push((k + x) % 6); });
+    for (k = 0; k < 6; k++) [1, 4, 2].forEach(function (x) { CASES.push((k + x) % 6); });
+    CASES.push(JOKER);
+    for (i = 0; i < ANNEAU; i++) relier(i, (i + 1) % ANNEAU);
+    for (k = 0; k < 6; k++) {
+      var debut = ANNEAU + k * BRANCHE;
+      relier(k * 5, debut);
+      for (i = 1; i < BRANCHE; i++) relier(debut + i - 1, debut + i);
+      relier(debut + BRANCHE - 1, CENTRE);
+    }
+  })();
   var MIN_EQUIPES = 2;
   var MAX_EQUIPES = 6;
 
@@ -22,7 +43,7 @@ var Regles = (function () {
       tour: 0,
       de: null,
       equipes: equipes.map(function (e) {
-        return { nom: e.nom, embleme: e.embleme, position: 0, couleurs: [] };
+        return { nom: e.nom, embleme: e.embleme, position: CENTRE, couleurs: [] };
       }),
       question: null,
       vues: vues || [],
@@ -39,10 +60,25 @@ var Regles = (function () {
     return e;
   }
 
-  // Case d'arrivée. sens : 1 pour avancer, -1 pour reculer.
-  function arrivee(etat, sens) {
-    var n = CASES.length;
-    return (etat.equipes[etat.tour].position + sens * etat.de + n) % n;
+  // Chemins possibles avec la valeur du dé, sans demi-tour : [[case, case, …, arrivée], …], un par arrivée
+  function chemins(etat) {
+    var trouves = {};
+    (function suivre(chemin, ici, avant) {
+      if (chemin.length === etat.de) { trouves[ici] = trouves[ici] || chemin; return; }
+      VOISINS[ici].forEach(function (v) { if (v !== avant) suivre(chemin.concat(v), v, ici); });
+    })([], etat.equipes[etat.tour].position, -1);
+    return Object.keys(trouves).map(function (k) { return trouves[k]; });
+  }
+
+  // La bonne réponse mélangée aux trois mauvaises. Les précisions entre parenthèses la trahiraient : on les retire.
+  function melanger(question, hasard) {
+    if (!question.p) return null;
+    var l = [question.r.replace(/ ?\([^)]*\)/g, '')].concat(question.p).map(function (t, i) { return { texte: t, juste: i === 0 }; });
+    for (var i = l.length - 1; i > 0; i--) {
+      var j = Math.floor(hasard() * (i + 1));
+      var x = l[i]; l[i] = l[j]; l[j] = x;
+    }
+    return l;
   }
 
   // Tire une question jamais vue. Quand la catégorie est épuisée, elle repart à zéro.
@@ -55,15 +91,15 @@ var Regles = (function () {
     }
     var tiree = libres[Math.floor(hasard() * libres.length)];
     e.vues.push(tiree.q);
-    e.question = { categorie: categorie, q: tiree.q, r: tiree.r, revelee: false };
+    e.question = { categorie: categorie, q: tiree.q, r: tiree.r, revelee: false, propositions: melanger(tiree, hasard), aide: false, choix: null };
     e.phase = 'question';
     return e;
   }
 
-  function deplacer(etat, sens, categories, questions, hasard) {
+  function deplacer(etat, position, categories, questions, hasard) {
     exiger(etat, 'choix');
     var e = copie(etat);
-    var position = arrivee(etat, sens);
+    if (!chemins(etat).some(function (c) { return c[c.length - 1] === position; })) throw new Error('Case hors de portée : ' + position);
     e.equipes[e.tour].position = position;
     if (CASES[position] === JOKER) { e.phase = 'joker'; return e; }
     return poser(e, categories[CASES[position]].id, questions, hasard || Math.random);
@@ -81,7 +117,22 @@ var Regles = (function () {
     return e;
   }
 
-  // Le verdict est donné par les joueurs. L'état précédent est gardé pour pouvoir corriger une erreur.
+  // L'équipe demande à voir les quatre propositions
+  function proposer(etat) {
+    exiger(etat, 'question');
+    var e = copie(etat);
+    e.question.aide = !!e.question.propositions;
+    return e;
+  }
+
+  // L'équipe choisit une proposition : la réponse s'affiche
+  function choisirProposition(etat, rang) {
+    var e = reveler(etat);
+    e.question.choix = rang;
+    return e;
+  }
+
+  // Le verdict est donné par les joueurs, ou déduit de la proposition choisie. L'état précédent est gardé pour pouvoir corriger une erreur.
   function juger(etat, bonne, nombreCouleurs) {
     exiger(etat, 'question');
     var e = copie(etat);
@@ -96,12 +147,18 @@ var Regles = (function () {
     return e;
   }
 
-  function corriger(etat) { return etat.avantVerdict ? copie(etat.avantVerdict) : etat; }
+  // Revient à la question, réponse affichée. Le choix est effacé pour laisser les joueurs trancher.
+  function corriger(etat) {
+    if (!etat.avantVerdict) return etat;
+    var e = copie(etat.avantVerdict);
+    e.question.choix = null;
+    return e;
+  }
 
   return {
-    CASES: CASES, JOKER: JOKER, MIN_EQUIPES: MIN_EQUIPES, MAX_EQUIPES: MAX_EQUIPES,
-    nouvellePartie: nouvellePartie, lancer: lancer, arrivee: arrivee, deplacer: deplacer,
-    choisirCategorie: choisirCategorie, reveler: reveler, juger: juger, corriger: corriger
+    CASES: CASES, VOISINS: VOISINS, JOKER: JOKER, ANNEAU: ANNEAU, BRANCHE: BRANCHE, CENTRE: CENTRE, MIN_EQUIPES: MIN_EQUIPES, MAX_EQUIPES: MAX_EQUIPES,
+    nouvellePartie: nouvellePartie, lancer: lancer, chemins: chemins, deplacer: deplacer,
+    choisirCategorie: choisirCategorie, reveler: reveler, proposer: proposer, choisirProposition: choisirProposition, juger: juger, corriger: corriger
   };
 })();
 if (typeof module !== 'undefined') module.exports = Regles;
