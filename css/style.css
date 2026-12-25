@@ -1,10 +1,11 @@
 /* Voir DESIGN.md pour les choix de couleurs et de typographie. */
 @font-face{font-family:"Lilita One";src:url(../assets/fonts/lilita-one-latin-400-normal.woff2) format("woff2");font-display:swap}
 @font-face{font-family:Figtree;src:url(../assets/fonts/figtree-latin-wght-normal.woff2) format("woff2");font-weight:300 900;font-display:swap}
-:root{color-scheme:light;--table:#5a1230;--table-clair:#721a3f;--encre:#2b0a19;--papier:#fff;--creme:#fbeee6;--rouge:#c71f48;--titre:"Lilita One","Arial Black",sans-serif}
+:root{color-scheme:light;--table:#5a1230;--table-clair:#721a3f;--halo:#8a2450;--trait:#d9a5b8;--encre:#2b0a19;--papier:#fff;--creme:#fbeee6;--rouge:#c71f48;--titre:"Lilita One","Arial Black",sans-serif}
+body[data-theme=series]{--table:#0c3b45;--table-clair:#14535f;--halo:#1b6b78;--trait:#8fc3cc}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-body{margin:0;min-height:100vh;background:var(--table) radial-gradient(circle at 34% 42%,#8a2450 0,var(--table) 62%) no-repeat;color:#fff;font:500 17px/1.45 Figtree,system-ui,sans-serif;overflow-x:clip}
+body{margin:0;min-height:100vh;background:var(--table) radial-gradient(circle at 34% 42%,var(--halo) 0,var(--table) 62%) no-repeat;color:#fff;font:500 17px/1.45 Figtree,system-ui,sans-serif;overflow-x:clip}
 h1,h2,p,ol,ul{margin:0}
 h1,h2{font-family:var(--titre);font-weight:400;line-height:1.08;text-wrap:balance}
 h2{font-size:clamp(26px,3vw,36px);overflow-wrap:anywhere}
@@ -19,7 +20,9 @@ body:not(.en-jeu) h1{font-size:clamp(34px,5vw,52px);text-align:center}
 main{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;max-width:1320px;margin:auto;padding:16px 16px 40px}
 #table{position:relative;width:min(100%,760px);margin:auto}
 #plateau{width:100%;height:auto;overflow:visible}
+.creux{fill:var(--table-clair)}
 .etoile g{stroke:none;fill:#fff}
+#pions{pointer-events:none}
 .pion{transition:transform .22s ease-out}
 .actif>circle:nth-child(2){stroke:var(--rouge);stroke-width:11}
 .case{transition:opacity .2s}
@@ -41,13 +44,16 @@ button:disabled{cursor:default;opacity:.45}
 dialog :focus-visible{outline-color:var(--encre)}
 .principal{background:#fff;color:var(--encre);box-shadow:0 5px 0 var(--encre);font-size:19px;min-height:56px}
 .principal:not(:disabled):active{transform:translateY(4px);box-shadow:0 1px 0 var(--encre)}
-.discret{border:2px solid #d9a5b8}
+.discret{border:2px solid var(--trait)}
 .discret:hover{background:var(--table-clair)}
 .tuile{justify-content:flex-start;text-align:left;background:var(--c);color:var(--encre);min-height:60px;padding:8px 14px}
 .tuile small{display:block;font-size:14px;font-weight:600}.tuile b{font-size:18px}
 .symbole{width:34px;flex:none}
 .choix{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 
+.themes button{justify-content:flex-start;align-items:flex-start;text-align:left;padding:12px 14px;border:2px solid var(--trait)}
+.themes b,.themes small{display:block}.themes b{font-size:18px}.themes small{margin-top:4px;font-size:14px;font-weight:500;line-height:1.3}
+.themes [aria-pressed=true]{background:#fff;color:var(--encre);border-color:#fff}
 #cote{display:grid;gap:24px;align-content:center}
 #action,#equipes{display:grid;gap:14px}
 .ligne{display:grid;grid-template-columns:56px minmax(0,1fr) 48px;gap:10px;align-items:center}

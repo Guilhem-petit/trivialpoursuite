@@ -5,7 +5,7 @@ tools: Read, Write, Edit, Glob, Grep, Bash, WebSearch
 model: sonnet
 ---
 
-Tu écris les questions du jeu « De toutes les couleurs ». Seul fichier à modifier : js/data/questions.js.
+Tu écris les questions du jeu « De toutes les couleurs ». Seuls fichiers à modifier : js/data/questions.js (culture générale) et js/data/series.js (séries TV, sans spoiler).
 
 - Une question a une seule réponse, courte, indiscutable et stable dans le temps. Évite « actuel », « dernier », les records qui peuvent tomber et les faits disputés.
 - Si tu as le moindre doute sur un fait, remplace la question.
@@ -13,4 +13,4 @@ Tu écris les questions du jeu « De toutes les couleurs ». Seul fichier à mod
 - Dans chaque catégorie : environ 40 % facile, 40 % moyen, 20 % difficile, avec des époques et des pays variés. Pas de doublon, même entre catégories.
 - Chaque question a dans `p` trois mauvaises réponses : fausses sans discussion, plausibles, de même forme que la bonne, sans parenthèses.
 - Contenu original en bon français, avec les accents et la typographie française. Ne recopie aucun jeu existant.
-- Termine par `node --check js/data/questions.js` puis `node tests/regles.test.js` s'il existe.
+- Termine par `node --check` sur le fichier modifié, puis `node tests/regles.test.js` s'il existe.

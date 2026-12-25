@@ -8,8 +8,8 @@ Double-cliquez sur `index.html`. Aucune installation, aucune connexion.
 
 ## Modifier le contenu
 
-- Questions : `js/data/questions.js` (`q` pour la question, `r` pour la réponse, `p` pour les trois mauvaises propositions).
-- Noms et couleurs des catégories : `js/data/categories.js`.
+- Questions : `js/data/questions.js` pour la culture générale, `js/data/series.js` pour les séries TV (`q` pour la question, `r` pour la réponse, `p` pour les trois mauvaises propositions).
+- Thèmes, catégories et couleurs : `js/data/themes.js` et `js/data/categories.js`.
 
 Après une modification, vérifiez avec :
 

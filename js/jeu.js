@@ -5,6 +5,8 @@
   var calme = window.matchMedia('(prefers-reduced-motion: reduce)');
   var PAS = 360 / Regles.ANNEAU;
 
+  var choixTheme = THEMES[0].id; // thème de la prochaine partie
+
   // etat vaut null pendant la préparation des équipes
   var etat = null;
   var vues = [];
@@ -24,12 +26,13 @@
       var s = JSON.parse(localStorage.getItem(CLE));
       if (!s) return;
       if (listeValide(s.equipes)) equipes = s.equipes;
+      if (THEMES.some(function (t) { return t.id === s.theme; })) choixTheme = s.theme;
       if (Array.isArray(s.vues)) vues = s.vues;
       if (s.etat && listeValide(s.etat.equipes) && PHASES.indexOf(s.etat.phase) >= 0) etat = s.etat;
     } catch (err) { /* stockage indisponible : la partie ne sera simplement pas reprise */ }
   }
   function sauver() {
-    try { localStorage.setItem(CLE, JSON.stringify({ equipes: equipes, vues: vues, etat: etat })); } catch (err) { /* idem */ }
+    try { localStorage.setItem(CLE, JSON.stringify({ theme: choixTheme, equipes: equipes, vues: vues, etat: etat })); } catch (err) { /* idem */ }
   }
 
   // Espaces insécables autour des guillemets et avant la ponctuation double
@@ -53,10 +56,15 @@
     b.append(el('span', { texte: texte }));
     return b;
   }
-  function categorie(id) { return CATEGORIES.find(function (c) { return c.id === id; }); }
+  // Thème de la partie en cours, sinon celui qui est choisi. Une ancienne sauvegarde n'en a pas : c'est la culture générale.
+  function theme() {
+    var id = etat ? etat.theme : choixTheme;
+    return THEMES.find(function (t) { return t.id === id; }) || THEMES[0];
+  }
+  function categorie(id) { return theme().categories.find(function (c) { return c.id === id; }); }
   function caseInfo(i) {
     var k = Regles.CASES[i];
-    return k === Regles.JOKER ? { id: 'joker', nom: 'Joker', couleur: '#ffffff' } : CATEGORIES[k];
+    return k === Regles.JOKER ? { id: 'joker', nom: 'Joker', couleur: '#ffffff' } : theme().categories[k];
   }
   function annoncer(t) { $('annonce').textContent = t; }
   function attendre(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); }
@@ -79,7 +87,7 @@
 
   function dessinerPlateau() {
     var s = '<circle cy="14" r="488" fill="#2f0618"/><circle r="488" fill="#fff"/>';
-    for (var k = 0; k < 6; k++) s += '<path d="' + Dessins.secteur(114, 363, k * 60, k * 60 + 60) + '" fill="#721a3f"/>';
+    for (var k = 0; k < 6; k++) s += '<path d="' + Dessins.secteur(114, 363, k * 60, k * 60 + 60) + '" class="creux"/>';
     for (k = 0; k < 3; k++) s += '<rect x="-54" y="-368" width="108" height="736" fill="#fff" transform="rotate(' + k * 60 + ')"/>';
     s += '<circle r="114" fill="#fff"/><g id="cases">';
     Regles.CASES.forEach(function (_, i) {
@@ -187,7 +195,11 @@
   }
 
   function preparation() {
-    var f = el('form', { id: 'equipes' }, [el('h2', { texte: 'Qui joue ?' })]);
+    var f = el('form', { id: 'equipes' }, [el('h2', { texte: 'Quel thème ?' }), el('div', { class: 'choix themes', role: 'group', 'aria-label': 'Thème' }, THEMES.map(function (t) {
+      return el('button', { type: 'button', id: 'theme-' + t.id, 'aria-pressed': String(t.id === choixTheme), clic: function () {
+        choixTheme = t.id; sauver(); rendre(); $('theme-' + t.id).focus({ preventScroll: true });
+      } }, [el('span', {}, [el('b', { texte: t.nom }), el('small', { texte: t.detail })])]);
+    })), el('h2', { texte: 'Qui joue ?' })]);
     equipes.forEach(function (e, i) {
       var defaut = Dessins.EMBLEMES[e.embleme].nom;
       var champ = el('input', { id: 'equipe-' + i, type: 'text', maxlength: '24', placeholder: defaut, autocomplete: 'off', 'aria-label': 'Nom de l’équipe ' + (i + 1) });
@@ -228,7 +240,7 @@
     if (!etat) { s.replaceChildren(); return; }
     s.replaceChildren(el('ol', {}, etat.equipes.map(function (e, i) {
       var noms = e.couleurs.map(function (id) { return categorie(id).nom; }).join(', ');
-      var li = el('li', {}, [dessin(Dessins.roue(e.couleurs)), el('div', {}, [
+      var li = el('li', {}, [dessin(Dessins.roue(e.couleurs, theme().categories)), el('div', {}, [
         el('b', { texte: e.nom }),
         el('span', { texte: e.couleurs.length + ' sur 6' }),
         el('span', { class: 'lecteur', texte: noms ? ' : ' + noms : '' })
@@ -247,8 +259,8 @@
       contenu = [el('h2', { id: 'carte-titre', texte: 'Arrêter cette partie ?' }), el('p', { texte: 'Les couleurs déjà gagnées seront perdues.' }),
         el('div', { class: 'choix' }, [bouton('Continuer la partie', function () { confirmation = false; rendre(); }, 'principal'), bouton('Arrêter', preparer, 'second')])];
     } else if (etat && !occupe && etat.phase === 'joker') {
-      contenu = [el('h2', { id: 'carte-titre', texte: 'Joker : choisissez votre catégorie' }), el('div', { class: 'choix' }, CATEGORIES.map(function (c) {
-        var b = bouton(c.nom, function () { agir(Regles.choisirCategorie(etat, c.id, QUESTIONS)); }, 'tuile', Dessins.symbole(c.id));
+      contenu = [el('h2', { id: 'carte-titre', texte: 'Joker : choisissez votre catégorie' }), el('div', { class: 'choix' }, theme().categories.map(function (c) {
+        var b = bouton(c.nom, function () { agir(Regles.choisirCategorie(etat, c.id, theme().questions)); }, 'tuile', Dessins.symbole(c.id));
         b.style.setProperty('--c', c.couleur);
         if (equipeActive().couleurs.indexOf(c.id) >= 0) b.lastChild.append(el('small', { texte: 'Déjà gagnée' }));
         return b;
@@ -303,6 +315,10 @@
     document.body.classList.toggle('en-jeu', !!etat);
     $('nouvelle').disabled = occupe;
     $('nouvelle').hidden = !etat || etat.phase === 'fin';
+    if (document.body.dataset.theme !== theme().id) {
+      document.body.dataset.theme = theme().id;
+      dessinerPlateau();
+    }
     placerPions();
     dessinerCibles();
     rendreAction();
@@ -330,9 +346,11 @@
   }
 
   function demarrer() {
-    agir(Regles.nouvellePartie(equipes.map(function (e) {
+    var partie = Regles.nouvellePartie(equipes.map(function (e) {
       return { nom: e.nom.trim() || Dessins.EMBLEMES[e.embleme].nom, embleme: e.embleme };
-    }), vues));
+    }), vues);
+    partie.theme = choixTheme;
+    agir(partie);
     window.scrollTo(0, 0);
   }
   function preparer() { confirmation = false; agir(null); $('equipe-0').focus({ preventScroll: true }); }
@@ -356,7 +374,7 @@
     if (occupe || !etat || etat.phase !== 'choix') return;
     bloquer();
     var chemin = Regles.chemins(etat).find(function (c) { return c[c.length - 1] === arrivee; });
-    var suivant = Regles.deplacer(etat, arrivee, CATEGORIES, QUESTIONS);
+    var suivant = Regles.deplacer(etat, arrivee, theme().categories, theme().questions);
     // La partie est enregistrée tout de suite : recharger pendant l'animation ne permet pas de rejouer le coup
     etat = suivant;
     vues = etat.vues;
@@ -379,7 +397,7 @@
     var e = equipeActive();
     var c = categorie(etat.question.categorie);
     var nouvelle = bonne && e.couleurs.indexOf(c.id) < 0;
-    agir(Regles.juger(etat, bonne, CATEGORIES.length));
+    agir(Regles.juger(etat, bonne, theme().categories.length));
     annoncer(e.nom + (nouvelle ? ' : couleur ' + c.nom + ' gagnée. ' : ' : pas de nouvelle couleur. ') +
       (etat.phase === 'fin' ? 'Victoire !' : 'Au tour de ' + equipeActive().nom + '.'));
   }
@@ -399,6 +417,5 @@
   });
 
   charger();
-  dessinerPlateau();
   try { rendre(); } catch (err) { etat = null; rendre(); } // sauvegarde illisible : retour à la préparation
 })();

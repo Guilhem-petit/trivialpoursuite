@@ -5,7 +5,7 @@ Projet : « De toutes les couleurs », un quiz de plateau par équipes. Les agen
 | Agent | Rôle | Fichiers |
 | --- | --- | --- |
 | chef-de-projet | Découpe et répartit le travail | `ETAT_PROJET.md` |
-| expert-culture | Écrit les questions (remplace coach-expert) | `js/data/questions.js` |
+| expert-culture | Écrit les questions (remplace coach-expert) | `js/data/questions.js`, `js/data/series.js` |
 | designer-ui | Apparence | `DESIGN.md`, `css/` |
 | dev-frontend | Règles et interface | `index.html`, `js/` |
 | seo-marketing | Textes et balises de partage | textes de `index.html` et `js/jeu.js` |

@@ -10,6 +10,12 @@ var Dessins = (function () {
     geographie: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c-5 5-5 13 0 18M12 3c5 5 5 13 0 18"/>',
     histoire: '<path d="M3 9l9-6 9 6zM3 20.5h18M6 9v8.5M10 9v8.5M14 9v8.5M18 9v8.5M4.5 17.5h15"/>',
     sciences: '<path d="M9.5 3h5M10.5 3v6.5L4.6 19a1.5 1.5 0 0 0 1.3 2h12.2a1.5 1.5 0 0 0 1.3-2l-5.9-9.5V3M7.5 15h9"/>',
+    comedies: '<circle cx="12" cy="12" r="9"/><path d="M7 13.5c1.5 4.5 8.500 4.500 10 0zM8.500 8.500v1M15.500 8.500v1"/>',
+    enquetes: '<circle cx="10" cy="10" r="6.500"/><path d="M14.800 14.800L21 21M7 10a3 3 0 0 1 3-3"/>',
+    fantastique: '<ellipse cx="12" cy="11" rx="9.500" ry="3.800"/><path d="M7.500 8.300C8 2.500 16 2.500 16.500 8.300M7.500 16.500L6 21M12 17v4M16.500 16.500L18 21"/>',
+    francaises: '<path d="M12 2.500V6M12 6c0 6-2 11-6 15h3.500c.5-4 4.500-4 5 0H18c-4-4-6-9-6-15zM8.500 16h7M10.500 11h3"/>',
+    drames: '<path d="M12 20.500C5 15.500 2.500 12 3 8.500 3.500 4.500 9 3 12 7.500 15 3 20.500 4.500 21 8.500c.5 3.500-2 7-9 12zM12 7.500l-2 3.500 3.500 2-2 3.500"/>',
+    animation: '<path d="M4 20l1.200-5L16 4.200a1.500 1.500 0 0 1 2.100 0l1.700 1.700a1.500 1.500 0 0 1 0 2.100L9 18.800zM14 6.200l3.800 3.800M5.200 15L9 18.800"/>',
     joker: '<path d="M12 2.5l2.8 6.2 6.7.7-5 4.5 1.4 6.6-5.9-3.4-5.9 3.4 1.4-6.6-5-4.5 6.7-.7z"/>'
   };
 
@@ -46,8 +52,8 @@ var Dessins = (function () {
   }
 
   // Roue d'une équipe : une part pleine par couleur gagnée, une part en creux sinon
-  function roue(couleurs) {
-    var parts = CATEGORIES.map(function (c, i) {
+  function roue(couleurs, categories) {
+    var parts = categories.map(function (c, i) {
       var gagne = couleurs.indexOf(c.id) >= 0;
       var p = polaire(63, i * 60 + 30);
       return '<path d="M0 0L' + pt(92, i * 60) + 'A92 92 0 0 1 ' + pt(92, i * 60 + 60) + 'Z" fill="' + (gagne ? c.couleur : '#ead9cf') +

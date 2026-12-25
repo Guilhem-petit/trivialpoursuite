@@ -1,14 +1,16 @@
 // Tests des règles et du contenu : node tests/regles.test.js
 const assert = require('assert');
 const R = require('../js/regles.js');
-const C = require('../js/data/categories.js');
-const Q = require('../js/data/questions.js');
+const THEMES = require('../js/data/themes.js');
+const C = THEMES[0].categories;
+const Q = THEMES[0].questions;
 const equipes = n => Array.from({ length: n }, (_, i) => ({ nom: 'E' + i, embleme: i }));
 const jeu = { a: [{ q: 'q1', r: 'r1' }, { q: 'q2', r: 'r2' }] };
 
-// Contenu
+// Contenu de chaque thème
+THEMES.forEach(t => assert.strictEqual(t.categories.length, 6));
 const toutes = [];
-for (const c of C) {
+for (const { categories: C, questions: Q } of THEMES) for (const c of C) {
   assert(Q[c.id] && Q[c.id].length >= 20, c.id + ' : au moins 20 questions');
   for (const x of Q[c.id]) { assert(x.q && x.r, 'question incomplète : ' + JSON.stringify(x)); toutes.push(x.q);
     const quatre = [x.r.replace(/ ?\([^)]*\)/g, ''), ...(x.p || [])].map(t => t.trim().toLowerCase());
